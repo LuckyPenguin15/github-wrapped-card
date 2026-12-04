@@ -1,0 +1,32 @@
+# Copy this file to .github/workflows/wrapped.yml in your profile repo
+# (the repo named the same as your username, e.g. LuckyPenguin15/LuckyPenguin15).
+name: GitHub Wrapped
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # every day at 06:00 UTC
+  workflow_dispatch: # lets you run it manually from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  wrapped:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: LuckyPenguin15/github-wrapped-card@v1
+        with:
+          username: ${{ github.repository_owner }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          theme: dark # dark | light | penguin
+          output: wrapped.svg
+
+      - name: Commit card
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wrapped.svg
+          git diff --staged --quiet || git commit -m "Update GitHub Wrapped card"
+          git push
