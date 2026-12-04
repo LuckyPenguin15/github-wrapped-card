@@ -48,6 +48,13 @@ function computeStats(raw, year) {
     (a, b) => b.contributions.totalCount - a.contributions.totalCount
   )[0];
 
+  // Calendar grid for the heatmap: one column per week, rows are weekdays
+  const grid = cc.contributionCalendar.weeks.map((w) =>
+    w.contributionDays
+      .filter((d) => d.date.startsWith(String(year)))
+      .map((d) => ({ weekday: d.weekday, count: d.contributionCount }))
+  ).filter((w) => w.length);
+
   const activeDays = days.filter((d) => d.contributionCount > 0).length;
 
   const stats = {
@@ -63,6 +70,7 @@ function computeStats(raw, year) {
     weekendShare,
     byMonth,
     topLanguages,
+    grid,
     topRepo: topRepo ? topRepo.repository.name : null,
   };
   stats.personality = personality(stats);
@@ -70,7 +78,7 @@ function computeStats(raw, year) {
 }
 
 function personality(s) {
-  if (s.total === 0) return { title: "The Lurker", emoji: "👀", line: "Quiet year. Big plans?" };
+  if (s.total === 0) return { title: "The Lurker", emoji: "👀", line: "Quiet year. Saving it up for next year?" };
   if (s.longestStreak >= 30)
     return { title: "The Machine", emoji: "🤖", line: `${s.longestStreak} days in a row. Do you sleep?` };
   if (s.weekendShare >= 0.4)
