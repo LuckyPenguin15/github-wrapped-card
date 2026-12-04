@@ -1,89 +1,93 @@
-// Renders stats into an animated SVG card that works inside a GitHub README.
+// Draws the card as an SVG. Styled after GitHub's own UI so it fits in on a profile.
 
 const THEMES = {
-  dark: { bg1: "#1a1033", bg2: "#0d1117", text: "#ffffff", muted: "#a5a3c2", accent: "#c084fc", bar: "#7c3aed" },
-  light: { bg1: "#fdf4ff", bg2: "#ffffff", text: "#1f1235", muted: "#6b6880", accent: "#9333ea", bar: "#c084fc" },
-  penguin: { bg1: "#0b2545", bg2: "#13315c", text: "#ffffff", muted: "#a9c5e8", accent: "#ffb703", bar: "#8ecae6" },
+  dark: {
+    bg: "#0d1117", border: "#30363d", text: "#e6edf3", muted: "#7d8590",
+    cells: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
+  },
+  light: {
+    bg: "#ffffff", border: "#d0d7de", text: "#1f2328", muted: "#656d76",
+    cells: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
+  },
+  penguin: {
+    bg: "#0b1622", border: "#1f3347", text: "#e8f1f8", muted: "#7f97ad",
+    cells: ["#13212f", "#1d3b57", "#2b6a99", "#4c9ed9", "#f5b942"],
+  },
 };
 
-const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function fmtDate(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso + "T00:00:00Z");
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  if (!iso) return "-";
+  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+// GitHub-style shade: 0 for no contributions, then 4 buckets relative to your busiest day
+function level(count, max) {
+  if (count === 0) return 0;
+  return Math.min(4, Math.ceil((count / Math.max(max, 1)) * 4));
+}
+
+function heatmap(grid, t, x0, y0) {
+  const size = 9;
+  const step = 10.7;
+  const max = Math.max(0, ...grid.flat().map((d) => d.count));
+  let out = "";
+  grid.forEach((week, col) => {
+    for (const d of week) {
+      out += `<rect x="${x0 + col * step}" y="${y0 + d.weekday * step}" width="${size}" height="${size}" rx="2" fill="${t.cells[level(d.count, max)]}"/>`;
+    }
+  });
+  return out;
 }
 
 function render(stats, username, themeName = "dark") {
   const t = THEMES[themeName] || THEMES.dark;
-  const W = 600;
-  const H = 340;
+  const W = 640;
+  const H = 320;
+  const pad = 32;
 
-  // Month bars
-  const maxMonth = Math.max(1, ...stats.byMonth);
-  const bars = stats.byMonth
-    .map((v, i) => {
-      const h = Math.round((v / maxMonth) * 60);
-      const x = 340 + i * 20;
-      return `<rect class="bar" style="animation-delay:${0.6 + i * 0.05}s" x="${x}" y="${250 - h}" width="14" height="${Math.max(h, 2)}" rx="3" fill="${t.bar}"/>
-      <text x="${x + 7}" y="266" font-size="10" text-anchor="middle" fill="${t.muted}">${MONTHS[i]}</text>`;
-    })
-    .join("");
-
-  // Languages
-  const langs = stats.topLanguages.length
-    ? stats.topLanguages
-        .map(
-          (l, i) => `<g class="fade" style="animation-delay:${0.4 + i * 0.15}s">
-      <circle cx="${40}" cy="${206 + i * 24}" r="6" fill="${esc(l.color)}"/>
-      <text x="54" y="${211 + i * 24}" font-size="14" fill="${t.text}">${i + 1}. ${esc(l.name)}</text></g>`
-        )
-        .join("")
-    : `<text x="34" y="211" font-size="14" fill="${t.muted}">No languages yet</text>`;
-
-  const tiles = [
+  const numbers = [
     [stats.total.toLocaleString("en-US"), "contributions"],
-    [`${stats.longestStreak}d`, "longest streak"],
-    [stats.activeDays, "active days"],
-    [fmtDate(stats.busiestDay.date), `busiest day (${stats.busiestDay.contributionCount})`],
+    [`${stats.longestStreak} days`, "longest streak"],
+    [stats.activeDays, "days active"],
+    [fmtDate(stats.busiestDay.date), "busiest day"],
   ]
     .map(
-      ([v, label], i) => `<g class="fade" style="animation-delay:${0.15 + i * 0.1}s">
-      <text x="${34 + i * 140}" y="128" font-size="26" font-weight="700" fill="${t.text}">${esc(v)}</text>
-      <text x="${34 + i * 140}" y="148" font-size="12" fill="${t.muted}">${esc(label)}</text></g>`
+      ([v, label], i) => `
+  <text x="${pad + i * 148}" y="232" font-family="${MONO}" font-size="20" fill="${t.text}">${esc(v)}</text>
+  <text x="${pad + i * 148}" y="250" font-family="${SANS}" font-size="12" fill="${t.muted}">${esc(label)}</text>`
     )
     .join("");
 
-  const p = stats.personality;
+  const langTotal = stats.topLanguages.reduce((a, l) => a + l.count, 0) || 1;
+  let lx = pad;
+  const langs = stats.topLanguages
+    .map((l) => {
+      const label = `${l.name} ${Math.round((l.count / langTotal) * 100)}%`;
+      const piece = `<rect x="${lx}" y="276" width="10" height="10" rx="2" fill="${esc(l.color)}"/>
+  <text x="${lx + 16}" y="285" font-family="${SANS}" font-size="12" fill="${t.text}">${esc(label)}</text>`;
+      lx += 16 + label.length * 7 + 18;
+      return piece;
+    })
+    .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(username)}'s GitHub Wrapped ${stats.year}">
-  <style>
-    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-    .fade { animation: fade 0.6s ease both; }
-    .bar { transform-box: fill-box; transform-origin: bottom; animation: grow 0.6s ease both; }
-    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-  </style>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${t.bg1}"/><stop offset="1" stop-color="${t.bg2}"/>
-    </linearGradient>
-  </defs>
-  <rect width="${W}" height="${H}" rx="16" fill="url(#bg)"/>
-  <text x="34" y="44" font-size="13" letter-spacing="2" fill="${t.accent}">GITHUB WRAPPED ${stats.year}</text>
-  <text x="34" y="78" font-size="24" font-weight="800" fill="${t.text}">${esc(p.emoji)} ${esc(username)} is ${esc(p.title)}</text>
-  <text x="34" y="98" font-size="13" fill="${t.muted}">${esc(p.line)}</text>
-  ${tiles}
-  <text x="34" y="186" font-size="12" letter-spacing="1" fill="${t.accent}">TOP LANGUAGES</text>
-  ${langs}
-  <text x="340" y="186" font-size="12" letter-spacing="1" fill="${t.accent}">YOUR YEAR BY MONTH</text>
-  ${bars}
-  <text x="34" y="312" font-size="12" fill="${t.muted}">${esc(stats.commits)} commits · ${esc(stats.pullRequests)} PRs · ${esc(stats.issues)} issues · favorite day: ${esc(stats.favoriteWeekday)}${stats.topRepo ? ` · top repo: ${esc(stats.topRepo)}` : ""}</text>
-  <text x="${W - 20}" y="${H - 12}" font-size="10" text-anchor="end" fill="${t.muted}">made with github-wrapped-card</text>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(username)}'s ${stats.year} on GitHub">
+  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="6" fill="${t.bg}" stroke="${t.border}"/>
+  <text x="${pad}" y="40" font-family="${MONO}" font-size="13" fill="${t.muted}">${esc(username)} / ${stats.year}</text>
+  <text x="${W - pad}" y="40" font-family="${MONO}" font-size="13" fill="${t.muted}" text-anchor="end">${esc(stats.commits)} commits · ${esc(stats.pullRequests)} PRs</text>
+  <text x="${pad}" y="76" font-family="${SANS}" font-size="24" font-weight="600" fill="${t.text}">${esc(stats.personality.title)}</text>
+  <text x="${pad}" y="98" font-family="${SANS}" font-size="13" fill="${t.muted}">${esc(stats.personality.line)}</text>
+  ${heatmap(stats.grid, t, pad, 118)}
+  <line x1="${pad}" y1="204" x2="${W - pad}" y2="204" stroke="${t.border}"/>
+  ${numbers}
+  ${langs || `<text x="${pad}" y="285" font-family="${SANS}" font-size="12" fill="${t.muted}">no languages yet</text>`}
+  <text x="${W - pad}" y="285" font-family="${MONO}" font-size="10" fill="${t.muted}" text-anchor="end">github-wrapped-card</text>
 </svg>`;
 }
 
