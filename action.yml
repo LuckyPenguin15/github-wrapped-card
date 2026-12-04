@@ -1,0 +1,28 @@
+name: "GitHub Wrapped Card"
+description: "Generate a Spotify Wrapped-style SVG card of your GitHub year for your profile README."
+author: "LuckyPenguin15"
+branding:
+  icon: "gift"
+  color: "purple"
+inputs:
+  username:
+    description: "GitHub username to summarize"
+    required: true
+  token:
+    description: "GitHub token (the default GITHUB_TOKEN works for public activity)"
+    required: true
+  year:
+    description: "Year to summarize (defaults to the current year)"
+    required: false
+    default: ""
+  theme:
+    description: "Theme: dark, light, or penguin"
+    required: false
+    default: "dark"
+  output:
+    description: "Where to write the SVG"
+    required: false
+    default: "wrapped.svg"
+runs:
+  using: "node20"
+  main: "src/index.js"
