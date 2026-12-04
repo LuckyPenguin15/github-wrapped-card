@@ -9,7 +9,7 @@ Spotify Wrapped, but for your GitHub year. It's a GitHub Action that makes a car
 - a "coder personality" (The Machine, Weekend Warrior, The Sprinter, etc.)
 - total contributions, longest streak, active days, busiest day
 - your top 3 languages
-- a bar chart of each month
+- a contribution heatmap for the year
 - 3 themes: `dark`, `light`, `penguin`
 
 ## Setup
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: LuckyPenguin15/github-wrapped-card@v1
+      - uses: LuckyPenguin15/github-wrapped-card@v2
         with:
           username: ${{ github.repository_owner }}
           token: ${{ secrets.GITHUB_TOKEN }}
